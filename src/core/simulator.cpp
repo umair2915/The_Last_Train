@@ -40,6 +40,7 @@ cout<<"There is no direct passage to F"<<targetFloor<<"-R"<<targetRoom<<" from h
 }
 return false;
 }
+
 if(!canTraverse(targetFloor,targetRoom,connType,inventory,inventoryCount,emergencyTripsLeft,lift2Operational)){
 if(connType==CONN_LOCKED_DOOR){
 cout<<"The door is locked. You need the Master Key."<<endl;
