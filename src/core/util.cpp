@@ -1,84 +1,89 @@
-#include "util.h"
 
 #include "util.h"
 #include <iostream>
 #include <cstring>
 #include <cctype>
 #include <cstdlib>
-
 using namespace std;
 
+// Keeps an integer within the specified minimum and maximum.
 int clampInt(int val, int minVal, int maxVal)
 {
-    if (val < minVal)
-    {
+    // Correct the bounds if they are provided in reverse order.
+    if (minVal > maxVal) {
+        int temp = minVal;
+        minVal = maxVal;
+        maxVal = temp;
+    }
+
+    if (val < minVal) {
         return minVal;
     }
 
-    if (val > maxVal)
-    {
+    if (val > maxVal) {
         return maxVal;
     }
 
     return val;
 }
 
+// Removes whitespace from the beginning and end of a string.
 void trimWhitespace(char* str)
 {
-    if (str == nullptr)
-    {
+    if (str == nullptr) {
         return;
     }
 
-    int start = 0;
-    int end = strlen(str) - 1;
+    size_t len = strlen(str);
+    size_t first = 0;
+    size_t last = len;
 
-    while (str[start] != '\0' &&
-           isspace(static_cast<unsigned char>(str[start])))
-    {
-        start++;
+    // Find the first non-whitespace character.
+    while (first < len &&
+           isspace((unsigned char)str[first])) {
+        first++;
     }
 
-    while (end >= start &&
-           isspace(static_cast<unsigned char>(str[end])))
-    {
-        end--;
+    // Find the last non-whitespace character.
+    while (last > first &&
+           isspace((unsigned char)str[last - 1])) {
+        last--;
     }
 
-    int i = 0;
+    // Calculate the remaining string length.
+    size_t newLen = last - first;
 
-    while (start <= end)
-    {
-        str[i] = str[start];
-        i++;
-        start++;
-    }
+    // Move the remaining characters safely.
+    memmove(str, str + first, newLen);
 
-    str[i] = '\0';
+    // Add the null terminator.
+    str[newLen] = '\0';
 }
 
+// Compares two C-style strings.
 bool stringEquals(const char* a, const char* b)
 {
-    if (a == nullptr || b == nullptr)
-    {
+    if (a == nullptr || b == nullptr) {
         return false;
     }
 
     return strcmp(a, b) == 0;
 }
 
+// Displays a formatted heading.
 void printHeader(const char* title)
 {
-    if (title == nullptr)
-    {
+    if (title == nullptr) {
         title = "";
     }
 
-    cout << "\n========================================\n";
-    cout << "          " << title << "\n";
-    cout << "========================================\n";
+    cout << endl;
+    cout << "========================================" << endl;
+    cout << "          " << title << endl;
+    cout << "========================================" << endl;
 }
 
+// Clears the console screen.
 void clearScreen()
 {
 #ifdef _WIN32
