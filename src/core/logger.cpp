@@ -3,7 +3,43 @@
 #include <iostream>
 #include <fstream>
 #include <iomanip>
+#include <cstdio>
 using namespace std;
+
+static const int MAX_LOG_ENTRIES=500;
+static const int LOG_LINE_LEN=96;
+static char* actionLog=nullptr;
+static int actionLogCount=0;
+static int actionLogMissed=0;
+
+void initActionLog()
+{
+freeActionLog();
+actionLog=new char[MAX_LOG_ENTRIES*LOG_LINE_LEN];
+actionLogCount=0;
+actionLogMissed=0;
+}
+
+void logAction(const char* command,int energy,int time,int score)
+{
+if(actionLog==nullptr||command==nullptr){
+return;
+}
+if(actionLogCount>=MAX_LOG_ENTRIES){
+actionLogMissed++;
+return;
+}
+snprintf(actionLog+actionLogCount*LOG_LINE_LEN,LOG_LINE_LEN,"%3d  %-24.24s Energy=%3d  Time=%3d  Score=%3d",actionLogCount+1,command,energy,time,score);
+actionLogCount++;
+}
+
+void freeActionLog()
+{
+delete[] actionLog;
+actionLog=nullptr;
+actionLogCount=0;
+actionLogMissed=0;
+}
 
 bool saveGameStateToFile(const char* filename,
 int playerFloor,int playerRoom,
@@ -134,7 +170,12 @@ return false;
 }
 for(int i=0;i<tInvCount;i++){
 in>>tInventory[i];
+char c=tInventory[i];
+if(c!=ENT_MASTER_KEY&&c!=ENT_ENERGY_PACK&&c!=ENT_EMERGENCY_TOOLKIT&&c!=ENT_FUSE&&c!=ENT_LIFT_PASS&&c!=ENT_MEDICAL_KIT&&c!=ENT_EMERGENCY_CARD&&c!=ENT_CABINET_TRAIN_KEY&&c!=ENT_CAT_CARRIER&&c!=ENT_OBSERVATION_TOKEN){
+return false;
 }
+}
+
 for(int i=tInvCount;i<MAX_INVENTORY_CAPACITY;i++){
 tInventory[i]=ENT_NONE;
 }
@@ -228,24 +269,7 @@ if(!out.is_open()){
 cout<<"Error: could not open "<<filename<<" (check that the out folder exists)."<<endl;
 return;
 }
-const char* labels[NUM_OBJECTIVES]={
-"Master Key collected",
-"Clue Digit 4 found",
-"Clue Digit 2 found",
-"Clue Digit 7 found",
-"Cabinet unlocked (code 427)",
-"Train Key acquired",
-"Fuse collected",
-"Fuse installed at Control Panel",
-"Lift Pass collected",
-"Lift 2 active",
-"Passenger rescued",
-"Cat Carrier collected",
-"Cat secured",
-"Train prepared and boarded",
-"Mission won",
-"Mission failed"
-};
+
 const int points[NUM_OBJECTIVES]={
 SCORE_KEY_COLLECT,SCORE_CLUE_FOUND,SCORE_CLUE_FOUND,SCORE_CLUE_FOUND,
 SCORE_CABINET_UNLOCK,SCORE_TRAIN_KEY,0,SCORE_INSTALL_FUSE,
@@ -274,10 +298,10 @@ out<<"---------- Objective Checklist ----------"<<endl;
 int done=0;
 for(int i=0;i<NUM_OBJECTIVES;i++){
 if(objectives[i]){
-out<<"[X] "<<labels[i]<<endl;
+out<<"[X] "<< getObjectiveLabel(i) <<endl;
 done++;
 }else{
-out<<"[ ] "<<labels[i]<<endl;
+out<<"[ ] "<< getObjectiveLabel(i) <<endl;
 }
 }
 out<<"Completed: "<<done<<" / "<<NUM_OBJECTIVES<<endl;
@@ -287,19 +311,31 @@ int earned=0;
 for(int i=0;i<NUM_OBJECTIVES;i++){
 if(points[i]>0){
 if(objectives[i]){
-out<<"+"<<setw(3)<<points[i]<<"  "<<labels[i]<<endl;
+out<<"+"<<setw(3)<<points[i]<<"  "<< getObjectiveLabel(i) <<endl;
 earned=earned+points[i];
 }else{
-out<<"   0  "<<labels[i]<<" (missed, worth "<<points[i]<<")"<<endl;
+out<<"   0  "<< getObjectiveLabel(i) <<" (missed, worth "<<points[i]<<")"<<endl;
 }
 }
 }
 out<<"Points from objectives: "<<earned<<endl;
+if(!victory){
 if(remainingEnergy<=0){
 out<<"Reason: Energy reached 0."<<endl;
 }else if(remainingTime<=0){
 out<<"Reason: Time reached 0."<<endl;
 }
+}
+
+out<<endl;
+out<<"---------- Action Log (Energy, Time, Score after each command) ----------"<<endl;
+for(int i=0;i<actionLogCount;i++){
+out<<actionLog+i*LOG_LINE_LEN<<endl;
+}
+if(actionLogMissed>0){
+out<<"... "<<actionLogMissed<<" more commands were not logged (log is full)"<<endl;
+}
+
 out<<"========================================"<<endl;
 out.close();
 }

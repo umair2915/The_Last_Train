@@ -57,6 +57,13 @@ text[length]='\0';
 }
 }
 
+static void stripBom(char* text)
+{
+if((unsigned char)text[0]==0xEF&&(unsigned char)text[1]==0xBB&&(unsigned char)text[2]==0xBF){
+memmove(text,text+3,strlen(text+3)+1);
+}
+}
+
 static bool isValidConnection(char connection)
 {
 switch(connection){
@@ -483,6 +490,11 @@ char line[MAX_LINE_LEN];
 int lineNo=0;
 while(file.getline(line,MAX_LINE_LEN)){
 lineNo++;
+
+if(lineNo==1){
+stripBom(line);
+}
+
 stripLineEnd(line);
 trimWhitespace(line);
 if(line[0]=='\0'){

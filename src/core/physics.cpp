@@ -1,5 +1,6 @@
 #include "physics.h"
 #include "util.h"
+#include "switches.h"
 // Movement validation
 static bool isValidRoomNumber(int floor,int room){
 if(floor<1||floor>NUM_FLOORS){
@@ -113,7 +114,7 @@ if(connType=='1'){
 return true;
 }
 if(connType==CONN_LOCKED_DOOR){
-return hasItem(inventory,inventoryCount,ENT_MASTER_KEY);
+return unlockFloor3Door(inventory,inventoryCount);
 }
 if(connType=='2'){
 if(lift2Operational&&hasItem(inventory,inventoryCount,ENT_LIFT_PASS)){

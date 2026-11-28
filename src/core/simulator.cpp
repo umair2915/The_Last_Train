@@ -7,6 +7,7 @@
 #include "util.h"
 #include "level.h"
 
+
 #include <iostream>
 #include <cstdio>
 #include <cstring>
@@ -503,27 +504,46 @@ void runSimulation(int& playerFloor, int& playerRoom,
 {
     const char* saveFile = "./out/savegame.txt";
     const char* summaryFile = "./out/game_summary.txt";
-
-    playerFloor = 1;
-    playerRoom = 1;
-
-    if (!validateStartingRoom(playerFloor, playerRoom, horizontalConn)) {
-        cout << "Error: starting room F1-R1 is not valid." << endl;
-        return;
-    }
-
-    cout << "You start in the Entrance Lobby (F1-R1)." << endl;
-    cout << "Type 'help' to see all commands." << endl;
-
+if(playerFloor==0){
+bool startChosen=false;
+while(!startChosen){
+cout<<"Choose your start room (type: floor room, for example 1 1): ";
+char startLine[MAX_LINE_LEN];
+if(!cin.getline(startLine,MAX_LINE_LEN)){
+if(cin.eof()){
+return;
+}
+cin.clear();
+cin.ignore(numeric_limits<streamsize>::max(),'\n');
+cout<<"Input is too long. Try again."<<endl;
+continue;
+}
+int startFloor=0;
+int startRoom=0;
+char startJunk;
+if(sscanf(startLine,"%d %d %c",&startFloor,&startRoom,&startJunk)!=2){
+cout<<"Please type two numbers, for example 1 1"<<endl;
+continue;
+}
+if(!validateStartingRoom(startFloor,startRoom,horizontalConn)){
+cout<<"That start room is not valid."<<endl;
+continue;
+}
+ playerFloor=startFloor;
+ playerRoom=startRoom;
+ startChosen=true;
+ }
+ }else if(!validateStartingRoom(playerFloor,playerRoom,horizontalConn)){
+ cout<<"Error: the starting room F"<<playerFloor<<"-R"<<playerRoom<<" is not valid."<<endl;
+ return;
+ }
+ cout<<"You start in F"<<playerFloor<<"-R"<<playerRoom<<"."<<endl;
+ cout<<"Type 'help' to see all commands."<<endl;
+initActionLog();
     bool quit = false;
     char line[MAX_LINE_LEN];
 
     while (!checkEndConditions(energy, time, objectives)) {
-
-        // wait so the player can read the last output before the dashboard clears the screen
-        cout << endl << "Press Enter to continue...";
-
-        cin.ignore(numeric_limits<streamsize>::max(), '\n');
 
         renderDashboard(playerFloor, playerRoom, energy, time, score,
                         inventory, inventoryCount, emergencyTripsLeft);
@@ -638,11 +658,12 @@ void runSimulation(int& playerFloor, int& playerRoom,
 
                 applyResourceDelta(energy, time, COST_ITEM_USE_ENERGY,
                                    COST_ITEM_USE_TIME);
+            addItem(inventory,inventoryCount,ENT_CABINET_TRAIN_KEY);
             }
         }
 
         else if (stringEquals(cmd, "map")) {
-            renderAsciiBuilding(playerFloor, playerRoom);
+            renderAsciiBuilding(playerFloor, playerRoom,horizontalConn);
         }
 
         else if (stringEquals(cmd, "objectives")) {
@@ -698,6 +719,7 @@ void runSimulation(int& playerFloor, int& playerRoom,
             cout << "Unknown command '" << cmd
                  << "'. Type 'help' to see all commands." << endl;
         }
+        logAction(line,energy,time,score);
     }
 
     bool victory = objectives[OBJ_MISSION_WON];
@@ -732,5 +754,6 @@ void runSimulation(int& playerFloor, int& playerRoom,
                            objectives, victory);
 
     cout << "Summary written to " << summaryFile << endl;
+    freeActionLog();
 }
 
