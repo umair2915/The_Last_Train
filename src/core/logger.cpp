@@ -3,7 +3,6 @@
 #include <iostream>
 #include <fstream>
 #include <iomanip>
-#include <cstdio>
 using namespace std;
 
 static const int MAX_LOG_ENTRIES=500;
@@ -11,6 +10,71 @@ static const int LOG_LINE_LEN=96;
 static char* actionLog=nullptr;
 static int actionLogCount=0;
 static int actionLogMissed=0;
+
+// The three helpers below write into one log line (row) and return the next free position.
+// They never write past LOG_LINE_LEN-1, so the '\0' always fits.
+
+// Copies text into row starting at pos.
+static int putText(char* row,int pos,const char* text)
+{
+for(int i=0;text[i]!='\0'&&pos<LOG_LINE_LEN-1;i++){
+row[pos]=text[i];
+pos++;
+}
+return pos;
+}
+
+// Writes text left-aligned in exactly width characters (cut if longer, spaces if shorter).
+static int putPadded(char* row,int pos,const char* text,int width)
+{
+int i=0;
+while(i<width&&text[i]!='\0'&&pos<LOG_LINE_LEN-1){
+row[pos]=text[i];
+pos++;
+i++;
+}
+while(i<width&&pos<LOG_LINE_LEN-1){
+row[pos]=' ';
+pos++;
+i++;
+}
+return pos;
+}
+
+// Writes a number right-aligned in at least width characters, e.g. 7 with width 3 -> "  7".
+static int putNumber(char* row,int pos,int value,int width)
+{
+char digits[12];
+int count=0;
+bool negative=value<0;
+if(negative){
+value=-value;
+}
+// take the digits off from the right
+do{
+digits[count]=(char)('0'+value%10);
+count++;
+value=value/10;
+}while(value>0&&count<11);
+int length=count;
+if(negative){
+length++;
+}
+for(int i=length;i<width&&pos<LOG_LINE_LEN-1;i++){
+row[pos]=' ';
+pos++;
+}
+if(negative&&pos<LOG_LINE_LEN-1){
+row[pos]='-';
+pos++;
+}
+// digits were stored backwards, so copy them from the end
+for(int i=count-1;i>=0&&pos<LOG_LINE_LEN-1;i--){
+row[pos]=digits[i];
+pos++;
+}
+return pos;
+}
 
 void initActionLog()
 {
@@ -29,7 +93,19 @@ if(actionLogCount>=MAX_LOG_ENTRIES){
 actionLogMissed++;
 return;
 }
-snprintf(actionLog+actionLogCount*LOG_LINE_LEN,LOG_LINE_LEN,"%3d  %-24.24s Energy=%3d  Time=%3d  Score=%3d",actionLogCount+1,command,energy,time,score);
+// row points to this command's line inside the dynamic actionLog array
+char* row=actionLog+actionLogCount*LOG_LINE_LEN;
+int pos=0;
+pos=putNumber(row,pos,actionLogCount+1,3);
+pos=putText(row,pos,"  ");
+pos=putPadded(row,pos,command,24);
+pos=putText(row,pos," Energy=");
+pos=putNumber(row,pos,energy,3);
+pos=putText(row,pos,"  Time=");
+pos=putNumber(row,pos,time,3);
+pos=putText(row,pos,"  Score=");
+pos=putNumber(row,pos,score,3);
+row[pos]='\0';
 actionLogCount++;
 }
 
@@ -339,4 +415,3 @@ out<<"... "<<actionLogMissed<<" more commands were not logged (log is full)"<<en
 out<<"========================================"<<endl;
 out.close();
 }
-

@@ -3,18 +3,16 @@
 #include "util.h"
 #include <iostream>
 #include <fstream>
-#include <cstring>
-#include <cctype>
 using namespace std;
-
 
 static const int MAP_LEFT_BORDER=8;
 static const int MAP_ROOM_WIDTH=12;
 static const int MAP_FIRST_ROOM_COL=9;
 static const int MAP_RIGHT_BORDER=MAP_LEFT_BORDER+ROOMS_PER_FLOOR*MAP_ROOM_WIDTH;
 static const int MAP_MIN_LINE_LEN=MAP_RIGHT_BORDER+1;
-// The PDF says two Energy Packs exist in F1-R4 but the map draws only one ')'.
+// The PDF says  two Energy Packs exist in F1-R4 but the map draws only one ')'.
 static const int ENERGY_PACKS_REQUIRED=2;
+
 
 static const int NUM_INIT_KEYS=17;
 static const char* const INIT_KEYS[NUM_INIT_KEYS]={
@@ -50,7 +48,7 @@ return false;
 
 static void stripLineEnd(char* text)
 {
-int length=(int)strlen(text);
+int length=stringLength(text);
 while(length>0&&(text[length-1]=='\r'||text[length-1]=='\n')){
 length--;
 text[length]='\0';
@@ -60,7 +58,13 @@ text[length]='\0';
 static void stripBom(char* text)
 {
 if((unsigned char)text[0]==0xEF&&(unsigned char)text[1]==0xBB&&(unsigned char)text[2]==0xBF){
-memmove(text,text+3,strlen(text+3)+1);
+// shift every character (and the '\0') three places to the left
+int i=0;
+while(text[i+3]!='\0'){
+text[i]=text[i+3];
+i++;
+}
+text[i]='\0';
 }
 }
 
@@ -77,6 +81,7 @@ default:
 return false;
 }
 }
+
 
 static bool isValidEntity(char symbol)
 {
@@ -111,11 +116,11 @@ symbol==ENT_MEDICAL_KIT||symbol==ENT_EMERGENCY_CARD||symbol==ENT_CAT_CARRIER;
 
 static bool isNameRow(const char* line)
 {
-int length=(int)strlen(line);
+int length=stringLength(line);
 if(length<MAP_MIN_LINE_LEN){
 return false;
 }
-return line[10]=='F'&&isdigit((unsigned char)line[11])&&
+return line[10]=='F'&&isDigitChar(line[11])&&
 line[12]=='-'&&line[13]=='R'&&line[14]=='1';
 }
 static bool parseNameRow(const char* line,int floorNumber,char conn[ROOMS_PER_FLOOR-1],
@@ -160,7 +165,7 @@ return true;
 static bool parseEntityRow(const char* line,char rooms[ROOMS_PER_FLOOR][MAX_ENTITIES_PER_ROOM],
 int counts[ROOMS_PER_FLOOR],const char* filename,int lineNo)
 {
-int length=(int)strlen(line);
+int length=stringLength(line);
 if(length<MAP_MIN_LINE_LEN){
 return failAt(filename,lineNo,"item row is too short");
 }
@@ -303,7 +308,14 @@ return true;
 
 static bool splitKeyValue(char* line,char*& key,char*& value)
 {
-char* colon=strchr(line,':');
+// find the first ':' in the line
+char* colon=nullptr;
+for(int i=0;line[i]!='\0';i++){
+if(line[i]==':'){
+colon=line+i;
+break;
+}
+}
 if(colon==nullptr){
 return false;
 }
@@ -340,13 +352,13 @@ return false;
 
 static bool parseWholeNumber(const char* text,int& result)
 {
-int length=(int)strlen(text);
+int length=stringLength(text);
 if(length<1||length>6){
 return false;
 }
 int value=0;
 for(int i=0;i<length;i++){
-if(!isdigit((unsigned char)text[i])){
+if(!isDigitChar(text[i])){
 return false;
 }
 value=value*10+(text[i]-'0');
@@ -363,7 +375,7 @@ clues[2]=false;
 if(stringEquals(text,"NONE")){
 return true;
 }
-int length=(int)strlen(text);
+int length=stringLength(text);
 for(int i=0;i<length;i++){
 char c=text[i];
 if(c==' '||c==','){
@@ -395,7 +407,7 @@ inventory[i]=ENT_NONE;
 if(stringEquals(text,"NONE")){
 return true;
 }
-int length=(int)strlen(text);
+int length=stringLength(text);
 for(int i=0;i<length;i++){
 char c=text[i];
 if(c==' '||c==','){
@@ -426,8 +438,8 @@ floorOut=0;
 roomOut=0;
 return true;
 }
-if(strlen(text)!=5||text[0]!='F'||text[2]!='-'||text[3]!='R'||
-!isdigit((unsigned char)text[1])||!isdigit((unsigned char)text[4])){
+if(stringLength(text)!=5||text[0]!='F'||text[2]!='-'||text[3]!='R'||
+!isDigitChar(text[1])||!isDigitChar(text[4])){
 return false;
 }
 int floorValue=text[1]-'0';

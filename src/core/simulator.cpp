@@ -9,12 +9,75 @@
 
 
 #include <iostream>
-#include <cstdio>
-#include <cstring>
-#include <cctype>
-#include <limits>
 
 using namespace std;
+
+// After a line was too long for cin.getline, throw away the rest of that line.
+static void skipRestOfLine()
+{
+char c;
+while(cin.get(c)&&c!='\n'){
+}
+}
+
+// Copies up to maxWords space-separated words of line into words[].
+// Each word keeps at most MAX_NAME_LEN-1 characters. Returns how many words were found.
+static int splitWords(const char* line,char words[][MAX_NAME_LEN],int maxWords)
+{
+int count=0;
+int i=0;
+while(line[i]!='\0'&&count<maxWords){
+// skip spaces before the word
+while(line[i]!='\0'&&isSpaceChar(line[i])){
+i++;
+}
+if(line[i]=='\0'){
+break;
+}
+// copy the word
+int len=0;
+while(line[i]!='\0'&&!isSpaceChar(line[i])){
+if(len<MAX_NAME_LEN-1){
+words[count][len]=line[i];
+len++;
+}
+i++;
+}
+words[count][len]='\0';
+count++;
+}
+return count;
+}
+
+// Reads a whole number such as 3, -2 or +15 (at most 6 digits).
+// Returns false if the text has anything that is not part of the number.
+static bool parseNumber(const char* text,int& value)
+{
+int i=0;
+bool negative=false;
+if(text[0]=='-'||text[0]=='+'){
+negative=(text[0]=='-');
+i=1;
+}
+if(text[i]=='\0'){
+return false;
+}
+int result=0;
+int digits=0;
+while(text[i]!='\0'){
+if(!isDigitChar(text[i])||digits>=6){
+return false;
+}
+result=result*10+(text[i]-'0');
+digits++;
+i++;
+}
+if(negative){
+result=-result;
+}
+value=result;
+return true;
+}
 
 bool handleMoveCommand(int targetFloor, int targetRoom,
                        int& currentFloor, int& currentRoom,
@@ -514,14 +577,15 @@ if(cin.eof()){
 return;
 }
 cin.clear();
-cin.ignore(numeric_limits<streamsize>::max(),'\n');
+skipRestOfLine();
 cout<<"Input is too long. Try again."<<endl;
 continue;
 }
 int startFloor=0;
 int startRoom=0;
-char startJunk;
-if(sscanf(startLine,"%d %d %c",&startFloor,&startRoom,&startJunk)!=2){
+char startWords[3][MAX_NAME_LEN];
+int startCount=splitWords(startLine,startWords,3);
+if(startCount!=2||!parseNumber(startWords[0],startFloor)||!parseNumber(startWords[1],startRoom)){
 cout<<"Please type two numbers, for example 1 1"<<endl;
 continue;
 }
@@ -557,7 +621,7 @@ initActionLog();
             }
 
             cin.clear();
-            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            skipRestOfLine();
 
             cout << "Input is too long. Try again." << endl;
             continue;
@@ -569,17 +633,16 @@ initActionLog();
             continue;
         }
 
-        char cmd[MAX_NAME_LEN] = "";
-        char arg1[MAX_NAME_LEN] = "";
-        char arg2[MAX_NAME_LEN] = "";
-        char extra[MAX_NAME_LEN] = "";
-
-        int parts = sscanf(line, "%31s %31s %31s %31s",
-                           cmd, arg1, arg2, extra);
+        // split the line into at most 4 words: command, arg1, arg2, extra
+        char words[4][MAX_NAME_LEN] = {"", "", "", ""};
+        int parts = splitWords(line, words, 4);
+        char* cmd = words[0];
+        char* arg1 = words[1];
+        char* arg2 = words[2];
 
         // make the command lowercase so MOVE and move both work
         for (int i = 0; cmd[i] != '\0'; i++) {
-            cmd[i] = tolower(static_cast<unsigned char>(cmd[i]));
+            cmd[i] = toLowerChar(cmd[i]);
         }
 
         int f = playerFloor - 1;
@@ -590,15 +653,15 @@ initActionLog();
         if (stringEquals(cmd, "move")) {
             int targetFloor = 0;
             int targetRoom = 0;
-            char junk;
-
-            if (parts != 3 || strlen(arg1) != 1 || strlen(arg2) != 1 ||
-                sscanf(arg1, "%d%c", &targetFloor, &junk) != 1 ||
-                sscanf(arg2, "%d%c", &targetRoom, &junk) != 1) {
+            // floor and room must each be exactly one digit
+            if (parts != 3 || stringLength(arg1) != 1 || stringLength(arg2) != 1 ||
+                !isDigitChar(arg1[0]) || !isDigitChar(arg2[0])) {
 
                 cout << "Usage: move <floor> <room>   e.g. move 1 2" << endl;
                 continue;
             }
+            targetFloor = arg1[0] - '0';
+            targetRoom = arg2[0] - '0';
 
             handleMoveCommand(targetFloor, targetRoom,
                               playerFloor, playerRoom, energy, time,
@@ -618,7 +681,7 @@ initActionLog();
         }
 
         else if (stringEquals(cmd, "collect")) {
-            if (parts != 2 || strlen(arg1) != 1) {
+            if (parts != 2 || stringLength(arg1) != 1) {
                 cout << "Usage: collect <symbol>   e.g. collect <" << endl;
                 continue;
             }
@@ -636,7 +699,7 @@ initActionLog();
         }
 
         else if (stringEquals(cmd, "use")) {
-            if (parts != 2 || strlen(arg1) != 1) {
+            if (parts != 2 || stringLength(arg1) != 1) {
                 cout << "Usage: use <symbol>   e.g. use %" << endl;
                 continue;
             }
@@ -752,8 +815,7 @@ initActionLog();
 
     writeGameSummaryReport(summaryFile, score, energy, time,
                            objectives, victory);
-
+                           
     cout << "Summary written to " << summaryFile << endl;
     freeActionLog();
 }
-
